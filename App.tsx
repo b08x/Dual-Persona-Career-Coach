@@ -1,11 +1,12 @@
-import React, { useState, useCallback } from 'react';
-import { UserInput, GeneratedNarrative, ResumeFeedback, SelectedFeedbackItem } from './types';
+import React, { useState, useCallback, useEffect } from 'react';
+import { EnhancedUserInput, GeneratedNarrative, ResumeFeedback, SelectedFeedbackItem } from './types';
 import { generateNarrative, generateFeedback, draftResume } from './services/geminiService';
 import Header from './components/Header';
 import InputForm from './components/InputForm';
 import NarrativeDisplay from './components/NarrativeDisplay';
 import FeedbackSelector from './components/FeedbackSelector';
 import DraftedResume from './components/DraftedResume';
+import MCPServerManager from './components/MCPServerManager';
 import Loader from './components/Loader';
 
 enum AppStep {
@@ -13,15 +14,29 @@ enum AppStep {
   NARRATIVE = 'NARRATIVE',
   FEEDBACK = 'FEEDBACK',
   DRAFT = 'DRAFT',
+  SETTINGS = 'SETTINGS',
 }
 
 export default function App() {
   const [step, setStep] = useState<AppStep>(AppStep.INPUT);
+  
+  // Listen for MCP settings navigation events
+  useEffect(() => {
+    const handleOpenMCPSettings = () => {
+      setStep(AppStep.SETTINGS);
+    };
+    
+    window.addEventListener('openMCPSettings', handleOpenMCPSettings);
+    
+    return () => {
+      window.removeEventListener('openMCPSettings', handleOpenMCPSettings);
+    };
+  }, []);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingMessage, setLoadingMessage] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   
-  const [userInput, setUserInput] = useState<UserInput | null>(null);
+  const [userInput, setUserInput] = useState<EnhancedUserInput | null>(null);
   const [narrative, setNarrative] = useState<GeneratedNarrative | null>(null);
   const [feedback, setFeedback] = useState<ResumeFeedback | null>(null);
   const [selectedFeedback, setSelectedFeedback] = useState<SelectedFeedbackItem[]>([]);
@@ -38,7 +53,15 @@ export default function App() {
     setDraft('');
   };
 
-  const handleNarrativeGeneration = useCallback(async (input: UserInput) => {
+  const handleSettingsClick = () => {
+    setStep(AppStep.SETTINGS);
+  };
+
+  const handleBackFromSettings = () => {
+    setStep(AppStep.INPUT);
+  };
+
+  const handleNarrativeGeneration = useCallback(async (input: EnhancedUserInput) => {
     setIsLoading(true);
     setLoadingMessage('Oliver and Steve are analyzing your experience...');
     setError(null);
@@ -61,7 +84,7 @@ export default function App() {
     setLoadingMessage('The coaches are now reviewing your resume...');
     setError(null);
     try {
-      const result = await generateFeedback(narrative, userInput.currentResume);
+      const result = await generateFeedback(narrative, userInput.currentResume, userInput);
       setFeedback(result);
       setStep(AppStep.FEEDBACK);
     } catch (e) {
@@ -121,17 +144,20 @@ export default function App() {
           />
         );
       case AppStep.FEEDBACK:
-        return feedback && (
+        return feedback && userInput && (
           <FeedbackSelector
             feedback={feedback}
             selectedFeedback={selectedFeedback}
             setSelectedFeedback={setSelectedFeedback}
+            userInput={userInput}
             onNext={handleResumeDrafting}
             onReset={handleReset}
           />
         );
       case AppStep.DRAFT:
         return <DraftedResume resume={draft} onReset={handleReset} />;
+      case AppStep.SETTINGS:
+        return <MCPServerManager onBack={handleBackFromSettings} />;
       default:
         return <InputForm onSubmit={handleNarrativeGeneration} />;
     }
@@ -139,7 +165,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-sans">
-      <Header />
+      <Header 
+        onSettingsClick={handleSettingsClick}
+        showSettings={step !== AppStep.SETTINGS}
+      />
       <main className="container mx-auto px-4 py-8">
         {renderContent()}
       </main>

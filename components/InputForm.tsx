@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import type { UserInput } from '../types';
+import type { EnhancedUserInput } from '../types';
+import { useMCP } from '../hooks/useMCP';
 
 interface InputFormProps {
-  onSubmit: (data: UserInput) => void;
+  onSubmit: (data: EnhancedUserInput) => void;
 }
 
 const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
@@ -13,6 +14,10 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
   const [fileError, setFileError] = useState<string | null>(null);
   const [isFetchingCommits, setIsFetchingCommits] = useState(false);
   const [commitError, setCommitError] = useState<string | null>(null);
+  const [industryContext, setIndustryContext] = useState('');
+  const [selectedKnowledgeBases, setSelectedKnowledgeBases] = useState<string[]>([]);
+  
+  const { isEnabled: mcpEnabled, knowledgeBases, error: mcpError } = useMCP();
 
 
   const readFileAsText = (file: File): Promise<string> => {
@@ -91,7 +96,14 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
           return;
         }
       }
-      onSubmit({ projectDescription, jobTarget, currentResume, gitRepoUrl });
+      onSubmit({ 
+        projectDescription, 
+        jobTarget, 
+        currentResume, 
+        gitRepoUrl,
+        selectedKnowledgeBases: selectedKnowledgeBases.length > 0 ? selectedKnowledgeBases : undefined,
+        industryContext: industryContext || undefined
+      });
     }
   };
 
@@ -180,6 +192,73 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
           </div>
           {fileError && <p className="text-sm text-red-500 mt-2">{fileError}</p>}
         </div>
+        
+        {/* MCP Knowledge Base Integration */}
+        {mcpEnabled && (
+          <>
+            <div className="border-t pt-6">
+              <h3 className="text-lg font-medium text-slate-700 dark:text-slate-200 mb-4">
+                Knowledge Base Integration
+              </h3>
+              {mcpError && (
+                <div className="mb-4 p-3 bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-400 text-yellow-700 dark:text-yellow-300 rounded-lg">
+                  <p className="text-sm">Knowledge base connection issue: {mcpError}</p>
+                </div>
+              )}
+            </div>
+            
+            <div>
+              <label htmlFor="industryContext" className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
+                Industry Context (Optional)
+              </label>
+              <input
+                id="industryContext"
+                type="text"
+                value={industryContext}
+                onChange={(e) => setIndustryContext(e.target.value)}
+                className="w-full p-3 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                placeholder="e.g., technology, healthcare, finance"
+              />
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Help the AI coaches understand your industry for better insights
+              </p>
+            </div>
+            
+            {knowledgeBases.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
+                  Available Knowledge Sources
+                </label>
+                <div className="space-y-2">
+                  {knowledgeBases.map((kb) => (
+                    <label key={kb.id} className="flex items-start space-x-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedKnowledgeBases.includes(kb.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedKnowledgeBases(prev => [...prev, kb.id]);
+                          } else {
+                            setSelectedKnowledgeBases(prev => prev.filter(id => id !== kb.id));
+                          }
+                        }}
+                        className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600 rounded"
+                      />
+                      <div className="text-sm">
+                        <div className="font-medium text-slate-700 dark:text-slate-200">{kb.name}</div>
+                        <div className="text-slate-500 dark:text-slate-400">{kb.description}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                  Select knowledge sources to enhance the AI coaches' insights
+                </p>
+              </div>
+            )}
+          </>
+        )}
+        
         <div className="text-right">
           <button
             type="submit"

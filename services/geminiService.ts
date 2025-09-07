@@ -1,5 +1,21 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import type { UserInput, GeneratedNarrative, ResumeFeedback, SelectedFeedbackItem } from '../types';
+import type { 
+  UserInput, 
+  GeneratedNarrative, 
+  ResumeFeedback, 
+  SelectedFeedbackItem,
+  EnhancedUserInput,
+  MCPToolResult,
+  MCPFeedbackEnhancement
+} from '../types';
+import { 
+  searchIndustryData, 
+  getRoleInsights, 
+  getCompanyContext,
+  getResumeOptimization,
+  formatKnowledgeForPrompt,
+  formatFeedbackEnhancementsForPrompt
+} from './mcpService';
 
 if (!process.env.API_KEY) {
     throw new Error("API_KEY environment variable not set");
@@ -42,7 +58,84 @@ const narrativeSchema = {
   required: ["corporateNarrative", "strategicAnalysis"],
 };
 
-export const generateNarrative = async (input: UserInput): Promise<GeneratedNarrative> => {
+/**
+ * Extract company name from job description
+ */
+const extractCompanyName = (jobDescription: string): string | null => {
+  // Look for common patterns like "at [Company]" or "Company Name is looking for"
+  const patterns = [
+    /(?:at|for)\s+([A-Z][a-zA-Z\s&.,]+?)(?:\s+is|\s+we|\s+offers|\s+provides)/i,
+    /([A-Z][a-zA-Z\s&.,]+?)\s+is\s+(?:looking|seeking|hiring)/i,
+    /([A-Z][a-zA-Z\s&.,]+?)\s+(?:seeks|wants|needs)/i
+  ];
+  
+  for (const pattern of patterns) {
+    const match = jobDescription.match(pattern);
+    if (match && match[1] && match[1].length < 50) {
+      return match[1].trim();
+    }
+  }
+  return null;
+};
+
+/**
+ * Extract industry context from job description
+ */
+const extractIndustryContext = (jobDescription: string): string => {
+  const industryKeywords = [
+    'technology', 'tech', 'software', 'fintech', 'healthcare', 'finance',
+    'consulting', 'manufacturing', 'retail', 'education', 'non-profit',
+    'government', 'startup', 'enterprise', 'saas', 'e-commerce'
+  ];
+  
+  const lowerDesc = jobDescription.toLowerCase();
+  const foundIndustries = industryKeywords.filter(keyword => 
+    lowerDesc.includes(keyword)
+  );
+  
+  return foundIndustries.length > 0 ? foundIndustries[0] : 'general';
+};
+
+export const generateNarrative = async (input: EnhancedUserInput): Promise<GeneratedNarrative> => {
+  // Extract context information for MCP queries
+  const companyName = extractCompanyName(input.jobTarget);
+  const industryContext = input.industryContext || extractIndustryContext(input.jobTarget);
+  
+  // Gather external knowledge from MCP sources
+  let knowledgeContext = '';
+  const knowledgeResults: MCPToolResult[] = [];
+  
+  try {
+    // Get industry-specific insights
+    if (industryContext !== 'general') {
+      const industryResults = await searchIndustryData(
+        `career advice resume keywords skills ${input.jobTarget.slice(0, 200)}`, 
+        industryContext
+      );
+      knowledgeResults.push(...industryResults);
+    }
+    
+    // Get role-specific insights
+    const roleResults = await getRoleInsights(
+      input.jobTarget.split('\n')[0] || 'Software Engineer', // Use first line as job title
+      input.jobTarget
+    );
+    knowledgeResults.push(...roleResults);
+    
+    // Get company context if available
+    if (companyName) {
+      const companyResults = await getCompanyContext(companyName);
+      knowledgeResults.push(...companyResults);
+    }
+    
+    // Format knowledge for prompt inclusion
+    if (knowledgeResults.length > 0) {
+      knowledgeContext = formatKnowledgeForPrompt(knowledgeResults, 'Narrative Generation');
+    }
+  } catch (error) {
+    console.warn('MCP knowledge gathering failed, continuing without external knowledge:', error);
+  }
+
   const professionalProfileParts = [];
   if (input.currentResume) {
     professionalProfileParts.push(`- Current Resume:\n${input.currentResume}`);
@@ -60,6 +153,8 @@ export const generateNarrative = async (input: UserInput): Promise<GeneratedNarr
     - Project Description (raw, honest account): ${input.projectDescription}
     - Target Job Description: ${input.jobTarget}
     - Professional Profile (Optional): ${professionalProfile}
+
+    ${knowledgeContext}
 
     Generate a structured JSON object with the top-level keys: "corporateNarrative" and "strategicAnalysis".
 
@@ -109,7 +204,32 @@ const feedbackSchema = {
     required: ["feedback", "strategicAnalysis"],
 }
 
-export const generateFeedback = async (narrative: GeneratedNarrative, currentResume: string): Promise<ResumeFeedback> => {
+export const generateFeedback = async (
+  narrative: GeneratedNarrative, 
+  currentResume: string,
+  input?: EnhancedUserInput
+): Promise<ResumeFeedback> => {
+  // Gather resume optimization insights from MCP sources
+  let knowledgeContext = '';
+  
+  if (input) {
+    try {
+      const industryContext = input.industryContext || extractIndustryContext(input.jobTarget);
+      const jobTitle = input.jobTarget.split('\n')[0] || 'Software Engineer';
+      
+      const optimizationResults = await getResumeOptimization(
+        currentResume,
+        jobTitle,
+        industryContext
+      );
+      
+      if (optimizationResults.length > 0) {
+        knowledgeContext = formatKnowledgeForPrompt(optimizationResults, 'Resume Feedback');
+      }
+    } catch (error) {
+      console.warn('MCP resume optimization failed, continuing without external knowledge:', error);
+    }
+  }
     const prompt = `
         You are a dual-persona AI career coach. You will be given a previously generated "corporate narrative" and the user's current resume.
         Your task is to provide interactive resume feedback.
@@ -117,6 +237,8 @@ export const generateFeedback = async (narrative: GeneratedNarrative, currentRes
         Context:
         - Corporate Narrative: ${JSON.stringify(narrative.corporateNarrative)}
         - User's Current Resume: ${currentResume}
+
+        ${knowledgeContext}
 
         Generate a JSON object with the keys "feedback" and "strategicAnalysis".
 
@@ -146,12 +268,24 @@ export const generateFeedback = async (narrative: GeneratedNarrative, currentRes
 }
 
 export const draftResume = async (currentResume: string, selectedFeedback: SelectedFeedbackItem[], narrative: GeneratedNarrative | null): Promise<string> => {
-    const formattedFeedback = selectedFeedback.map(item =>
-        `
+    const formattedFeedback = selectedFeedback.map(item => {
+        let feedbackSection = `
         - Feedback: "${item.text}"
-          User's Supplemental Example: "${item.example || 'Not provided.'}"
-        `
-      ).join('');
+          User's Supplemental Example: "${item.example || 'Not provided.'}"`;
+        
+        // Include MCP enhancements if available
+        if (item.mcpEnhancements && item.mcpEnhancements.length > 0) {
+            const selectedEnhancements = item.mcpEnhancements.filter(e => e.selected);
+            if (selectedEnhancements.length > 0) {
+                const enhancementText = formatFeedbackEnhancementsForPrompt(selectedEnhancements, item.text);
+                feedbackSection += `
+          Knowledge-Enhanced Context:
+${enhancementText}`;
+            }
+        }
+        
+        return feedbackSection;
+    }).join('');
 
     const prompt = `
         You are an expert resume writer. Your task is to revise a user's resume based on a list of selected feedback points and supplemental examples provided by the user.

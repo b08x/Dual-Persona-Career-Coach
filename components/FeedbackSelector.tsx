@@ -1,16 +1,20 @@
 import React from 'react';
-import { ResumeFeedback, SelectedFeedbackItem } from '../types';
+import { ResumeFeedback, SelectedFeedbackItem, MCPFeedbackEnhancement, MCPSearchState, UserInput } from '../types';
 import PersonaCard from './PersonaCard';
+import FeedbackMCPSearch from './FeedbackMCPSearch';
+import { useMCP } from '../hooks/useMCP';
 
 interface FeedbackSelectorProps {
   feedback: ResumeFeedback;
   selectedFeedback: SelectedFeedbackItem[];
   setSelectedFeedback: React.Dispatch<React.SetStateAction<SelectedFeedbackItem[]>>;
+  userInput: UserInput;
   onNext: () => void;
   onReset: () => void;
 }
 
-const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedFeedback, setSelectedFeedback, onNext, onReset }) => {
+const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedFeedback, setSelectedFeedback, userInput, onNext, onReset }) => {
+  const { isEnabled } = useMCP();
   
   const handleCheckboxChange = (itemText: string) => {
     setSelectedFeedback(prev => {
@@ -18,7 +22,16 @@ const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedF
       if (isSelected) {
         return prev.filter(fb => fb.text !== itemText);
       } else {
-        return [...prev, { text: itemText, example: '' }];
+        return [...prev, { 
+          text: itemText, 
+          example: '',
+          mcpEnhancements: [],
+          mcpSearchState: {
+            isSearching: false,
+            hasSearched: false,
+            error: null
+          }
+        }];
       }
     });
   };
@@ -26,6 +39,26 @@ const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedF
   const handleExampleChange = (itemText: string, example: string) => {
     setSelectedFeedback(prev =>
       prev.map(fb => (fb.text === itemText ? { ...fb, example } : fb))
+    );
+  };
+
+  const handleMCPEnhancementsChange = (itemText: string, enhancements: MCPFeedbackEnhancement[]) => {
+    setSelectedFeedback(prev =>
+      prev.map(fb => 
+        fb.text === itemText 
+          ? { ...fb, mcpEnhancements: enhancements }
+          : fb
+      )
+    );
+  };
+
+  const handleMCPSearchStateChange = (itemText: string, searchState: MCPSearchState) => {
+    setSelectedFeedback(prev =>
+      prev.map(fb => 
+        fb.text === itemText 
+          ? { ...fb, mcpSearchState: searchState }
+          : fb
+      )
     );
   };
 
@@ -67,6 +100,20 @@ const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedF
                       onChange={(e) => handleExampleChange(item, e.target.value)}
                       onClick={(e) => e.stopPropagation()} // Prevent label click from bubbling up and unchecking the box
                     />
+                    
+                    {isEnabled && (
+                      <FeedbackMCPSearch
+                        feedbackText={item}
+                        userInput={userInput}
+                        onEnhancementsChange={(enhancements) => handleMCPEnhancementsChange(item, enhancements)}
+                        searchState={currentSelection.mcpSearchState || {
+                          isSearching: false,
+                          hasSearched: false,
+                          error: null
+                        }}
+                        onSearchStateChange={(searchState) => handleMCPSearchStateChange(item, searchState)}
+                      />
+                    )}
                   </div>
                 )}
               </div>
