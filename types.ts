@@ -3,6 +3,7 @@ export interface UserInput {
   projectDescription: string;
   jobTarget: string;
   currentResume: string;
+  gitRepoUrl?: string;
 }
 
 export interface KeyExperience {

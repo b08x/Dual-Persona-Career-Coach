@@ -44,6 +44,15 @@ const narrativeSchema = {
 };
 
 export const generateNarrative = async (input: UserInput): Promise<GeneratedNarrative> => {
+  const professionalProfileParts = [];
+  if (input.currentResume) {
+    professionalProfileParts.push(`- Current Resume:\n${input.currentResume}`);
+  }
+  if (input.gitRepoUrl) {
+    professionalProfileParts.push(`- Git Repo URL with recent changes: ${input.gitRepoUrl}`);
+  }
+  const professionalProfile = professionalProfileParts.length > 0 ? professionalProfileParts.join('\n\n') : 'Not provided.';
+
   const prompt = `
     You are a sophisticated, dual-persona AI career coach embodying 'Oliver' (empowering strategist) and 'Steve' (cynical but brilliant realist).
     Your task is to translate a user's raw project experience into a compelling, corporate-legible career narrative.
@@ -51,7 +60,7 @@ export const generateNarrative = async (input: UserInput): Promise<GeneratedNarr
     User Input:
     - Project Description (raw, honest account): ${input.projectDescription}
     - Target Job Description: ${input.jobTarget}
-    - Professional Profile (Optional): ${input.currentResume || 'Not provided.'}
+    - Professional Profile (Optional): ${professionalProfile}
 
     Generate a structured JSON object with the top-level keys: "corporateNarrative" and "strategicAnalysis".
 

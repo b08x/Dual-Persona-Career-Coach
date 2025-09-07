@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import type { UserInput } from '../types';
 
@@ -9,8 +8,12 @@ interface InputFormProps {
 const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
   const [projectDescription, setProjectDescription] = useState('');
   const [jobTarget, setJobTarget] = useState('');
+  const [gitRepoUrl, setGitRepoUrl] = useState('');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [isFetchingCommits, setIsFetchingCommits] = useState(false);
+  const [commitError, setCommitError] = useState<string | null>(null);
+
 
   const readFileAsText = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -35,6 +38,46 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
     }
   };
 
+  const handleFetchCommits = async () => {
+    setCommitError(null);
+    setIsFetchingCommits(true);
+
+    const githubRepoRegex = /github\.com\/([^/]+)\/([^/.\s]+)/;
+    const match = gitRepoUrl.match(githubRepoRegex);
+
+    if (!match) {
+        setCommitError("Please enter a valid GitHub repository URL (e.g., https://github.com/user/repo).");
+        setIsFetchingCommits(false);
+        return;
+    }
+
+    const [, user, repo] = match;
+    const apiUrl = `https://api.github.com/repos/${user}/${repo.replace('.git', '')}/commits?per_page=10`;
+
+    try {
+        const response = await fetch(apiUrl);
+        if (!response.ok) {
+            throw new Error(`Failed to fetch commits. Status: ${response.status}. Is the repository public?`);
+        }
+        const commits = await response.json();
+        
+        if (!commits || commits.length === 0) {
+            setProjectDescription("No recent commits found in this repository.");
+        } else {
+            const formattedCommits = commits
+                .map((c: any) => `- ${c.commit.message.split('\n')[0]}`) // Get first line of message
+                .join('\n');
+            setProjectDescription(`Recent commit history:\n${formattedCommits}`);
+        }
+    } catch (error: any) {
+        console.error("Error fetching commits:", error);
+        setCommitError(error.message || "An unexpected error occurred while fetching commits.");
+    } finally {
+        setIsFetchingCommits(false);
+    }
+  };
+
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (projectDescription && jobTarget) {
@@ -48,7 +91,7 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
           return;
         }
       }
-      onSubmit({ projectDescription, jobTarget, currentResume });
+      onSubmit({ projectDescription, jobTarget, currentResume, gitRepoUrl });
     }
   };
 
@@ -85,6 +128,39 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit }) => {
             placeholder="Paste the full job description you're applying for here."
             required
           />
+        </div>
+        <div>
+            <label htmlFor="gitRepoUrl" className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
+                Git Repo with Recent Changes (Optional)
+            </label>
+            <div className="flex items-start sm:items-center flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                <input
+                id="gitRepoUrl"
+                type="url"
+                value={gitRepoUrl}
+                onChange={(e) => {
+                    setGitRepoUrl(e.target.value);
+                    setCommitError(null);
+                }}
+                className="flex-grow w-full p-3 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                placeholder="https://github.com/your-username/your-project"
+                />
+                <button
+                type="button"
+                onClick={handleFetchCommits}
+                disabled={!gitRepoUrl || isFetchingCommits}
+                className="px-4 py-3 w-full sm:w-auto bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold rounded-lg hover:bg-slate-300 dark:hover:bg-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors whitespace-nowrap flex-shrink-0 flex items-center justify-center"
+                style={{ minWidth: '130px' }}
+                >
+                {isFetchingCommits ? (
+                    <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                ) : 'Fetch Commits'}
+                </button>
+            </div>
+            {commitError && <p className="text-sm text-red-500 mt-2">{commitError}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
