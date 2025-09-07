@@ -1,4 +1,3 @@
-
 export interface UserInput {
   projectDescription: string;
   jobTarget: string;
@@ -30,4 +29,9 @@ export interface GeneratedNarrative {
 export interface ResumeFeedback {
   feedback: string[];
   strategicAnalysis: StrategicAnalysis;
+}
+
+export interface SelectedFeedbackItem {
+  text: string;
+  example: string;
 }

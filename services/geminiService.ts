@@ -1,6 +1,5 @@
-
 import { GoogleGenAI, Type } from "@google/genai";
-import type { UserInput, GeneratedNarrative, ResumeFeedback } from '../types';
+import type { UserInput, GeneratedNarrative, ResumeFeedback, SelectedFeedbackItem } from '../types';
 
 if (!process.env.API_KEY) {
     throw new Error("API_KEY environment variable not set");
@@ -146,18 +145,25 @@ export const generateFeedback = async (narrative: GeneratedNarrative, currentRes
     return JSON.parse(jsonText) as ResumeFeedback;
 }
 
-export const draftResume = async (currentResume: string, selectedFeedback: string[], narrative: GeneratedNarrative | null): Promise<string> => {
+export const draftResume = async (currentResume: string, selectedFeedback: SelectedFeedbackItem[], narrative: GeneratedNarrative | null): Promise<string> => {
+    const formattedFeedback = selectedFeedback.map(item =>
+        `
+        - Feedback: "${item.text}"
+          User's Supplemental Example: "${item.example || 'Not provided.'}"
+        `
+      ).join('');
+
     const prompt = `
-        You are an expert resume writer. Your task is to revise a user's resume based on a list of selected feedback points.
+        You are an expert resume writer. Your task is to revise a user's resume based on a list of selected feedback points and supplemental examples provided by the user.
 
         Inputs:
         - User's Current Resume:
         ---
         ${currentResume}
         ---
-        - Selected Feedback Points to Incorporate:
+        - Selected Feedback Points and User Examples to Incorporate:
         ---
-        ${selectedFeedback.join('\n- ')}
+        ${formattedFeedback}
         ---
         - Additional Context (The generated narrative for reference):
         ---
@@ -165,10 +171,11 @@ export const draftResume = async (currentResume: string, selectedFeedback: strin
         ---
 
         Instructions:
-        1.  Carefully review the current resume and each piece of selected feedback.
+        1.  Carefully review the current resume, each piece of selected feedback, and any supplemental examples.
         2.  Rewrite the resume to intelligently incorporate the requested changes.
-        3.  Maintain a professional tone and consistent formatting.
-        4.  Return ONLY the full, updated resume text. Do not include any headers, commentary, explanations, or markdown formatting like \`\`\`. Your entire output must be the resume content itself.
+        3.  When a user provides a supplemental example, you MUST prioritize using that specific context to make the resume changes more concrete and impactful.
+        4.  Maintain a professional tone and consistent formatting.
+        5.  Return ONLY the full, updated resume text. Do not include any headers, commentary, explanations, or markdown formatting like \`\`\`. Your entire output must be the resume content itself.
     `;
 
     const response = await ai.models.generateContent({

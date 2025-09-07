@@ -1,20 +1,31 @@
-
 import React from 'react';
-import { ResumeFeedback } from '../types';
+import { ResumeFeedback, SelectedFeedbackItem } from '../types';
 import PersonaCard from './PersonaCard';
 
 interface FeedbackSelectorProps {
   feedback: ResumeFeedback;
-  selectedFeedback: string[];
-  setSelectedFeedback: React.Dispatch<React.SetStateAction<string[]>>;
+  selectedFeedback: SelectedFeedbackItem[];
+  setSelectedFeedback: React.Dispatch<React.SetStateAction<SelectedFeedbackItem[]>>;
   onNext: () => void;
   onReset: () => void;
 }
 
 const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedFeedback, setSelectedFeedback, onNext, onReset }) => {
-  const handleCheckboxChange = (item: string) => {
-    setSelectedFeedback(prev => 
-      prev.includes(item) ? prev.filter(i => i !== item) : [...prev, item]
+  
+  const handleCheckboxChange = (itemText: string) => {
+    setSelectedFeedback(prev => {
+      const isSelected = prev.some(fb => fb.text === itemText);
+      if (isSelected) {
+        return prev.filter(fb => fb.text !== itemText);
+      } else {
+        return [...prev, { text: itemText, example: '' }];
+      }
+    });
+  };
+
+  const handleExampleChange = (itemText: string, example: string) => {
+    setSelectedFeedback(prev =>
+      prev.map(fb => (fb.text === itemText ? { ...fb, example } : fb))
     );
   };
 
@@ -24,19 +35,43 @@ const FeedbackSelector: React.FC<FeedbackSelectorProps> = ({ feedback, selectedF
     <div className="max-w-5xl mx-auto space-y-8 animate-fade-in">
       <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg">
         <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-4">Actionable Resume Feedback</h2>
-        <p className="text-slate-500 dark:text-slate-400 mb-6">Select the feedback you'd like to apply to your resume.</p>
+        <p className="text-slate-500 dark:text-slate-400 mb-6">Select feedback to apply, and optionally add a specific example to make the result more powerful.</p>
         <div className="space-y-4">
-          {feedback.feedback.map((item, index) => (
-            <label key={index} className="flex items-start p-4 bg-slate-50 dark:bg-slate-700/50 rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-              <input
-                type="checkbox"
-                checked={selectedFeedback.includes(item)}
-                onChange={() => handleCheckboxChange(item)}
-                className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-1"
-              />
-              <span className="ml-4 text-slate-700 dark:text-slate-300">{item}</span>
-            </label>
-          ))}
+          {feedback.feedback.map((item, index) => {
+            const currentSelection = selectedFeedback.find(fb => fb.text === item);
+            const isCurrentlySelected = !!currentSelection;
+
+            return (
+              <div key={index} className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-lg transition-colors duration-200">
+                <label className="flex items-start cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isCurrentlySelected}
+                    onChange={() => handleCheckboxChange(item)}
+                    className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-1 flex-shrink-0"
+                  />
+                  <span className="ml-4 text-slate-700 dark:text-slate-300">{item}</span>
+                </label>
+
+                {isCurrentlySelected && (
+                  <div className="mt-3 ml-9 slide-in-anim">
+                    <label htmlFor={`example-${index}`} className="text-sm font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                      Add a supplemental example
+                    </label>
+                    <textarea
+                      id={`example-${index}`}
+                      className="w-full p-2 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition text-sm"
+                      rows={3}
+                      placeholder="e.g., 'Led the migration of the user authentication service from monolith to microservices, reducing latency by 30%.'"
+                      value={currentSelection.example}
+                      onChange={(e) => handleExampleChange(item, e.target.value)}
+                      onClick={(e) => e.stopPropagation()} // Prevent label click from bubbling up and unchecking the box
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
       

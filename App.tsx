@@ -1,6 +1,5 @@
-
 import React, { useState, useCallback } from 'react';
-import { UserInput, GeneratedNarrative, ResumeFeedback } from './types';
+import { UserInput, GeneratedNarrative, ResumeFeedback, SelectedFeedbackItem } from './types';
 import { generateNarrative, generateFeedback, draftResume } from './services/geminiService';
 import Header from './components/Header';
 import InputForm from './components/InputForm';
@@ -25,7 +24,7 @@ export default function App() {
   const [userInput, setUserInput] = useState<UserInput | null>(null);
   const [narrative, setNarrative] = useState<GeneratedNarrative | null>(null);
   const [feedback, setFeedback] = useState<ResumeFeedback | null>(null);
-  const [selectedFeedback, setSelectedFeedback] = useState<string[]>([]);
+  const [selectedFeedback, setSelectedFeedback] = useState<SelectedFeedbackItem[]>([]);
   const [draft, setDraft] = useState<string>('');
 
   const handleReset = () => {
