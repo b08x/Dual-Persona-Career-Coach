@@ -42,6 +42,8 @@ export interface SelectedFeedbackItem {
 export interface EnhancedUserInput extends UserInput {
   selectedKnowledgeBases?: string[];
   industryContext?: string;
+  githubUsername?: string;
+  enableGithubAccountAnalysis?: boolean;
 }
 
 export interface MCPKnowledgeBase {
@@ -246,6 +248,70 @@ export interface MCPFeedbackSearchResult {
 }
 
 // Hook return types for better type safety
+// GitHub MCP Integration Types (re-export from githubMCPService)
+export interface GitHubAccountContext {
+  user: {
+    login: string;
+    name: string;
+    bio: string | null;
+    company: string | null;
+    location: string | null;
+    email: string | null;
+    public_repos: number;
+    followers: number;
+    following: number;
+    created_at: string;
+  };
+  repositories: Array<{
+    id: number;
+    name: string;
+    full_name: string;
+    description: string | null;
+    language: string | null;
+    created_at: string;
+    updated_at: string;
+    pushed_at: string;
+    size: number;
+    stargazers_count: number;
+    forks_count: number;
+    topics: string[];
+    private: boolean;
+  }>;
+  languageStats: Record<string, number>;
+  totalCommits: number;
+  contributionPattern: {
+    averageCommitsPerWeek: number;
+    mostActiveMonth: string;
+    consistencyScore: number;
+    recentActivity: boolean;
+  };
+  skillEvolution: {
+    primaryLanguages: string[];
+    emergingLanguages: string[];
+    technologyDiversity: number;
+  };
+  projectInsights: {
+    totalProjects: number;
+    activeProjects: number;
+    averageProjectSize: number;
+    collaborationLevel: number;
+    topicDiversity: string[];
+  };
+}
+
+export interface GitHubMCPConfig {
+  personalAccessToken: string;
+  enabled: boolean;
+  rateLimit?: {
+    enabled: boolean;
+    requestsPerHour: number;
+  };
+  cache?: {
+    enabled: boolean;
+    ttlMinutes: number;
+  };
+}
+
 export interface UseMCPManagementReturn {
   // Server management
   servers: MCPServerConfiguration[];
@@ -291,4 +357,9 @@ export interface UseMCPManagementReturn {
   
   // Event handling
   subscribeToEvents: (callback: (event: MCPStatusEvent) => void) => () => void;
+  
+  // GitHub MCP integration
+  githubConfig?: GitHubMCPConfig;
+  setGitHubConfig: (config: GitHubMCPConfig) => void;
+  getGitHubAccountContext: (username: string) => Promise<MCPOperationResult<GitHubAccountContext>>;
 }

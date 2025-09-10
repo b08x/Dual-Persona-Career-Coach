@@ -1085,7 +1085,12 @@ export const useMCPManagement = (): UseMCPManagementReturn => {
     validateUrl,
 
     // Event handling
-    subscribeToEvents
+    subscribeToEvents,
+
+    // GitHub MCP integration - stub implementations for now
+    githubConfig: undefined,
+    setGitHubConfig: () => {},
+    getGitHubAccountContext: () => Promise.resolve({ success: false, error: { code: 'NOT_IMPLEMENTED', message: 'GitHub MCP not implemented in this hook', timestamp: new Date() } })
   };
 };
 

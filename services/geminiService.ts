@@ -14,7 +14,9 @@ import {
   getCompanyContext,
   getResumeOptimization,
   formatKnowledgeForPrompt,
-  formatFeedbackEnhancementsForPrompt
+  formatFeedbackEnhancementsForPrompt,
+  getEnhancedKnowledgeForPrompt,
+  setGitHubMCPConfig
 } from './mcpService';
 
 if (!process.env.API_KEY) {
@@ -97,15 +99,44 @@ const extractIndustryContext = (jobDescription: string): string => {
 };
 
 export const generateNarrative = async (input: EnhancedUserInput): Promise<GeneratedNarrative> => {
+  // Configure GitHub MCP if available
+  if (input.githubUsername && input.enableGithubAccountAnalysis) {
+    try {
+      // In a real implementation, you'd get the token from environment or user configuration
+      const githubToken = process.env.GITHUB_MCP_TOKEN || '';
+      if (githubToken) {
+        setGitHubMCPConfig({
+          personalAccessToken: githubToken,
+          enabled: true,
+          rateLimit: { enabled: true, requestsPerHour: 5000 },
+          cache: { enabled: true, ttlMinutes: 15 }
+        });
+      }
+    } catch (error) {
+      console.warn('GitHub MCP configuration failed:', error);
+    }
+  }
+
   // Extract context information for MCP queries
   const companyName = extractCompanyName(input.jobTarget);
   const industryContext = input.industryContext || extractIndustryContext(input.jobTarget);
   
-  // Gather external knowledge from MCP sources
+  // Use enhanced knowledge gathering that includes GitHub insights
   let knowledgeContext = '';
-  const knowledgeResults: MCPToolResult[] = [];
   
   try {
+    knowledgeContext = await getEnhancedKnowledgeForPrompt(
+      input.currentResume || input.projectDescription,
+      input.jobTarget.split('\n')[0] || 'Software Engineer',
+      industryContext,
+      input.githubUsername
+    );
+  } catch (error) {
+    console.warn('Enhanced knowledge gathering failed, falling back to basic MCP:', error);
+    
+    // Fallback to original MCP logic
+    const knowledgeResults: MCPToolResult[] = [];
+    
     // Get industry-specific insights
     if (industryContext !== 'general') {
       const industryResults = await searchIndustryData(
@@ -117,7 +148,7 @@ export const generateNarrative = async (input: EnhancedUserInput): Promise<Gener
     
     // Get role-specific insights
     const roleResults = await getRoleInsights(
-      input.jobTarget.split('\n')[0] || 'Software Engineer', // Use first line as job title
+      input.jobTarget.split('\n')[0] || 'Software Engineer',
       input.jobTarget
     );
     knowledgeResults.push(...roleResults);
@@ -132,8 +163,6 @@ export const generateNarrative = async (input: EnhancedUserInput): Promise<Gener
     if (knowledgeResults.length > 0) {
       knowledgeContext = formatKnowledgeForPrompt(knowledgeResults, 'Narrative Generation');
     }
-  } catch (error) {
-    console.warn('MCP knowledge gathering failed, continuing without external knowledge:', error);
   }
 
   const professionalProfileParts = [];
@@ -142,6 +171,9 @@ export const generateNarrative = async (input: EnhancedUserInput): Promise<Gener
   }
   if (input.gitRepoUrl) {
     professionalProfileParts.push(`- Git Repo URL with recent changes: ${input.gitRepoUrl}`);
+  }
+  if (input.githubUsername && input.enableGithubAccountAnalysis) {
+    professionalProfileParts.push(`- GitHub Account: ${input.githubUsername} (Full account analysis included in knowledge context above)`);
   }
   const professionalProfile = professionalProfileParts.length > 0 ? professionalProfileParts.join('\n\n') : 'Not provided.';
 

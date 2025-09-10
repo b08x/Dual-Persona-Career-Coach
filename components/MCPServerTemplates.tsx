@@ -65,14 +65,14 @@ const MCPServerTemplates: React.FC<MCPServerTemplatesProps> = ({
     },
     {
       id: 'github-roles',
-      name: 'GitHub Developer Profiles',
-      description: 'Analyze developer roles based on GitHub activity, popular repositories, and technologies.',
-      url: 'https://api.github.com/mcp-server',
+      name: 'GitHub Account Intelligence',
+      description: 'Comprehensive GitHub account analysis including skill evolution, project portfolio insights, contribution patterns, and technology stack analysis across all repositories.',
+      url: 'https://api.githubcopilot.com/mcp/',
       type: 'role',
       category: 'Developer Tools',
       isPopular: true,
-      requiredTools: ['analyze_repos', 'skill_detection', 'contribution_patterns'],
-      setupInstructions: 'Requires GitHub Personal Access Token for higher limits.'
+      requiredTools: ['analyze_account_context', 'skill_evolution_tracking', 'portfolio_insights', 'contribution_analytics', 'technology_diversity'],
+      setupInstructions: 'Requires GitHub Personal Access Token with repo and user scopes. Configure at: https://github.com/settings/tokens'
     },
     {
       id: 'onet-roles',

@@ -11,8 +11,20 @@ import type {
   MCPOperationResult,
   MCPFeedbackSearchQuery,
   MCPFeedbackSearchResult,
-  MCPFeedbackEnhancement
+  MCPFeedbackEnhancement,
+  GitHubAccountContext,
+  GitHubMCPConfig
 } from '../types';
+
+// Import GitHub MCP service
+import { 
+  githubMCPService, 
+  getGitHubAccountContext as getGithubContext, 
+  formatGitHubContextForPrompt as formatGithubContext,
+  searchGitHubCareerInsights,
+  configureGitHubMCP,
+  type GitHubAccountContext as GitHubContext
+} from './githubMCPService';
 
 // Browser-compatible MCP client simulator
 class BrowserMCPClient {
@@ -38,6 +50,8 @@ class MCPService {
   private servers: Map<string, MCPServerConfiguration> = new Map();
   private connectionStatuses: Map<string, MCPConnectionStatus> = new Map();
   private healthData: Map<string, MCPServerHealth> = new Map();
+  private githubConfig: GitHubMCPConfig | null = null;
+  private githubService: any = null;
 
   constructor(config: MCPConfig) {
     this.config = config;
@@ -1024,6 +1038,146 @@ Use this external knowledge to enhance your analysis and recommendations. Integr
     
     return results;
   }
+
+  /**
+   * GitHub MCP Integration Methods
+   */
+
+  /**
+   * Configure GitHub MCP service
+   */
+  setGitHubConfig(config: GitHubMCPConfig): void {
+    this.githubConfig = config;
+    if (config.enabled && config.personalAccessToken) {
+      this.githubService = configureGitHubMCP(config.personalAccessToken);
+    } else {
+      this.githubService = null;
+    }
+  }
+
+  /**
+   * Get GitHub account context
+   */
+  async getGitHubAccountContext(username: string): Promise<MCPOperationResult<GitHubAccountContext>> {
+    if (!this.githubConfig?.enabled || !this.githubService) {
+      return {
+        success: false,
+        error: {
+          code: 'GITHUB_NOT_CONFIGURED',
+          message: 'GitHub MCP service not configured or enabled',
+          timestamp: new Date()
+        }
+      };
+    }
+
+    try {
+      return await this.githubService.getAccountContext(username);
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'GITHUB_ANALYSIS_ERROR',
+          message: error instanceof Error ? error.message : 'Failed to analyze GitHub account',
+          timestamp: new Date()
+        }
+      };
+    }
+  }
+
+  /**
+   * Get GitHub career insights for enhanced feedback
+   */
+  async getGitHubCareerInsights(
+    username: string,
+    targetRole: string,
+    industry?: string
+  ): Promise<MCPToolResult[]> {
+    if (!this.githubConfig?.enabled || !this.githubService) {
+      return [];
+    }
+
+    try {
+      const contextResult = await this.githubService.getAccountContext(username);
+      if (contextResult.success && contextResult.data) {
+        return await this.githubService.searchCareerInsights(contextResult.data, targetRole, industry);
+      }
+    } catch (error) {
+      console.error('Error getting GitHub career insights:', error);
+    }
+
+    return [];
+  }
+
+  /**
+   * Format GitHub context for AI prompts
+   */
+  formatGitHubContextForPrompt(context: GitHubAccountContext): string {
+    if (!this.githubService) return '';
+    return this.githubService.formatAccountContextForPrompt(context);
+  }
+
+  /**
+   * Enhanced knowledge aggregation including GitHub insights
+   */
+  async getEnhancedKnowledgeForPrompt(
+    resumeContent: string,
+    targetRole: string,
+    industry: string,
+    githubUsername?: string
+  ): Promise<string> {
+    let enhancedKnowledge = '';
+
+    // Get traditional MCP knowledge
+    const industryResults = await this.searchIndustryData(`${targetRole} ${industry}`, industry);
+    const roleResults = await this.getRoleInsights(targetRole, resumeContent);
+    const resumeResults = await this.getResumeOptimization(resumeContent, targetRole, industry);
+
+    const allResults = [...industryResults, ...roleResults, ...resumeResults];
+    if (allResults.length > 0) {
+      enhancedKnowledge += this.formatKnowledgeForPrompt(allResults, 'Career Enhancement');
+      enhancedKnowledge += '\n\n';
+    }
+
+    // Get GitHub insights if available
+    if (githubUsername && this.githubConfig?.enabled) {
+      try {
+        const githubContextResult = await this.getGitHubAccountContext(githubUsername);
+        if (githubContextResult.success && githubContextResult.data) {
+          enhancedKnowledge += '## GitHub Account Intelligence:\n\n';
+          enhancedKnowledge += this.formatGitHubContextForPrompt(githubContextResult.data);
+          enhancedKnowledge += '\n\n';
+
+          // Get GitHub-specific career insights
+          const githubInsights = await this.getGitHubCareerInsights(githubUsername, targetRole, industry);
+          if (githubInsights.length > 0) {
+            enhancedKnowledge += '## GitHub Career Insights:\n\n';
+            githubInsights.forEach((insight, index) => {
+              enhancedKnowledge += `### ${insight.source}:\n${insight.content}\n\n`;
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Error integrating GitHub insights:', error);
+        enhancedKnowledge += '## GitHub Analysis:\nNote: GitHub account analysis encountered an error. Proceeding with standard analysis.\n\n';
+      }
+    }
+
+    return enhancedKnowledge;
+  }
+
+  /**
+   * Check if GitHub MCP is enabled and configured
+   */
+  isGitHubEnabled(): boolean {
+    return !!(this.githubConfig?.enabled && this.githubConfig.personalAccessToken);
+  }
+
+  /**
+   * Get GitHub configuration
+   */
+  getGitHubConfig(): GitHubMCPConfig | null {
+    return this.githubConfig;
+  }
 }
 
 // Check if we're in a browser environment
@@ -1123,5 +1277,25 @@ export const loadMCPServersFromConfig = (servers: MCPServerConfiguration[]) =>
   mcpService.loadServersFromConfig(servers);
 export const initializeActiveMCPConnections = () =>
   mcpService.initializeActiveConnections();
+
+// Export GitHub MCP integration functions
+export const setGitHubMCPConfig = (config: GitHubMCPConfig) =>
+  mcpService.setGitHubConfig(config);
+export const getGitHubAccountContext = (username: string) =>
+  mcpService.getGitHubAccountContext(username);
+export const getGitHubCareerInsights = (username: string, targetRole: string, industry?: string) =>
+  mcpService.getGitHubCareerInsights(username, targetRole, industry);
+export const formatGitHubContextForPrompt = (context: GitHubAccountContext) =>
+  mcpService.formatGitHubContextForPrompt(context);
+export const getEnhancedKnowledgeForPrompt = (
+  resumeContent: string, 
+  targetRole: string, 
+  industry: string, 
+  githubUsername?: string
+) => mcpService.getEnhancedKnowledgeForPrompt(resumeContent, targetRole, industry, githubUsername);
+export const isGitHubMCPEnabled = () =>
+  mcpService.isGitHubEnabled();
+export const getGitHubMCPConfig = () =>
+  mcpService.getGitHubConfig();
 
 export default mcpService;

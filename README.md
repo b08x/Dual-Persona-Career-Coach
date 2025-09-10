@@ -18,6 +18,13 @@ An AI-powered career coaching application featuring Oliver (empowering strategis
 - **Role Analysis**: Deep understanding of job requirements and career progression paths
 - **Real-time Optimization**: Data-driven resume suggestions based on current market demands
 
+### 🆕 GitHub Account Intelligence
+- **Complete Portfolio Analysis**: Analyze entire GitHub accounts, not just single repositories
+- **Skill Evolution Tracking**: Track technology adoption and skill development over time
+- **Contribution Pattern Analysis**: Evaluate coding consistency and activity levels
+- **Project Portfolio Insights**: Assess project diversity, collaboration levels, and technical breadth
+- **Career-Aligned Recommendations**: Match GitHub activity with target role requirements
+
 ## 🛠️ Technical Stack
 
 - **Frontend**: React 19 + TypeScript
@@ -52,6 +59,9 @@ VITE_MCP_ENABLED=false
 # VITE_MCP_INDUSTRY_SERVER=/path/to/industry-server
 # VITE_MCP_ROLE_SERVER=/path/to/role-server
 # VITE_MCP_COMPANY_SERVER=/path/to/company-server
+
+# Optional: GitHub MCP Integration for Account-Wide Analysis
+# GITHUB_MCP_TOKEN=your_github_personal_access_token_here
 ```
 
 ### 3. Run the Application
@@ -78,6 +88,14 @@ When MCP is enabled, the AI coaches gain access to:
 - **Company-Specific Information**: Culture, values, recent news, and hiring patterns  
 - **Role Analysis**: Deep understanding of job requirements and career paths
 - **Market-Driven Optimization**: Resume suggestions based on real-time data
+
+### GitHub Account Intelligence Workflow
+When GitHub analysis is enabled:
+1. **Account Overview**: Analyze profile, repository count, languages used, and contribution patterns
+2. **Skill Assessment**: Map coding languages to job requirements and market demand
+3. **Portfolio Evaluation**: Identify standout projects and collaboration indicators
+4. **Career Alignment**: Compare GitHub activity with target role expectations
+5. **Strategic Recommendations**: Suggest portfolio improvements and skill focus areas
 
 ## 🔧 MCP Integration
 
@@ -107,6 +125,25 @@ Model Context Protocol (MCP) enables the AI coaches to access external knowledge
    - **Industry**: Market trends, skill demand, salary benchmarks
    - **Role**: Job analysis, requirement extraction, career progression
    - **Company**: Culture insights, recent news, hiring preferences
+   - **GitHub**: Account-wide portfolio analysis, skill evolution, project insights
+
+### GitHub MCP Setup
+
+1. **Create GitHub Personal Access Token**:
+   - Go to [GitHub Settings > Developer settings > Personal access tokens](https://github.com/settings/tokens)
+   - Generate a new token with `user` and `public_repo` scopes
+   - Copy the token for configuration
+
+2. **Configure Environment Variable**:
+   ```bash
+   GITHUB_MCP_TOKEN=your_github_personal_access_token_here
+   ```
+
+3. **Usage**:
+   - Enter any GitHub username in the application
+   - Click "Analyze Account" to fetch basic profile info
+   - Enable GitHub account analysis for comprehensive insights during coaching
+   - Full analysis includes: repositories, languages, contribution patterns, project insights
 
 ### Browser Compatibility
 The application works perfectly without MCP - it provides graceful fallback to standard AI coaching when knowledge bases are unavailable or in browser environments.
@@ -154,6 +191,8 @@ Project Description: "Built a React dashboard that nobody used because the API w
 Job Target: "Senior Frontend Developer at Tech Startup - React, TypeScript, API Integration experience required."
 
 Industry Context: "technology"
+
+GitHub Username: "johndeveloper" (optional, enables account-wide analysis)
 ```
 
 ### AI-Enhanced Output
@@ -165,6 +204,13 @@ Industry Context: "technology"
 - Industry data shows React developers with API integration experience command 15% higher salaries
 - Company values resilience and problem-solving over perfect initial execution
 - Current market trend emphasizes full-stack API integration skills
+
+**With GitHub Account Analysis**:
+- Account shows 3+ years of consistent JavaScript/React development (47 repositories)
+- Strong collaboration indicator: multiple forked projects and contributors
+- Recent TypeScript adoption aligns with current job requirements
+- Portfolio demonstrates API integration experience across 8 different projects
+- Recommendation: Highlight your most starred project as a portfolio centerpiece
 
 ## 🤝 Contributing
 
