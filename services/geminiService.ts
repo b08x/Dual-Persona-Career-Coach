@@ -6,7 +6,7 @@ if (!process.env.API_KEY) {
 }
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-const model = 'gemini-2.5-flash';
+const model = 'gemini-2.0-flash';
 
 const narrativeSchema = {
   type: Type.OBJECT,
