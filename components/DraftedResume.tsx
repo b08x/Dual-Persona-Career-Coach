@@ -1,12 +1,11 @@
-
 import React, { useState } from 'react';
 
 interface DraftedResumeProps {
   resume: string;
-  onReset: () => void;
+  onGenerateCoverLetter: () => void;
 }
 
-const DraftedResume: React.FC<DraftedResumeProps> = ({ resume, onReset }) => {
+const DraftedResume: React.FC<DraftedResumeProps> = ({ resume, onGenerateCoverLetter }) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -37,10 +36,10 @@ const DraftedResume: React.FC<DraftedResumeProps> = ({ resume, onReset }) => {
       </div>
       <div className="text-center pt-4">
         <button 
-          onClick={onReset}
-          className="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+          onClick={onGenerateCoverLetter}
+          className="px-8 py-3 w-full sm:w-auto bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
         >
-          Start a New Session
+          Generate Cover Letter &rarr;
         </button>
       </div>
     </div>

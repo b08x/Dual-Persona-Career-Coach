@@ -1,18 +1,21 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { UserInput, GeneratedNarrative, ResumeFeedback, SelectedFeedbackItem } from './types';
-import { generateNarrative, generateFeedback, draftResume } from './services/geminiService';
+import { generateNarrative, generateFeedback, draftResume, generateCoverLetter } from './services/geminiService';
 import Header from './components/Header';
 import InputForm from './components/InputForm';
 import NarrativeDisplay from './components/NarrativeDisplay';
 import FeedbackSelector from './components/FeedbackSelector';
 import DraftedResume from './components/DraftedResume';
+import CoverLetterDisplay from './components/CoverLetterDisplay';
 import Loader from './components/Loader';
+import Sidebar from './components/Sidebar';
 
-enum AppStep {
+export enum AppStep {
   INPUT = 'INPUT',
   NARRATIVE = 'NARRATIVE',
   FEEDBACK = 'FEEDBACK',
   DRAFT = 'DRAFT',
+  COVER_LETTER = 'COVER_LETTER',
 }
 
 export default function App() {
@@ -26,6 +29,7 @@ export default function App() {
   const [feedback, setFeedback] = useState<ResumeFeedback | null>(null);
   const [selectedFeedback, setSelectedFeedback] = useState<SelectedFeedbackItem[]>([]);
   const [draft, setDraft] = useState<string>('');
+  const [coverLetter, setCoverLetter] = useState<string>('');
 
   const handleReset = () => {
     setStep(AppStep.INPUT);
@@ -36,6 +40,7 @@ export default function App() {
     setFeedback(null);
     setSelectedFeedback([]);
     setDraft('');
+    setCoverLetter('');
   };
 
   const handleNarrativeGeneration = useCallback(async (input: UserInput) => {
@@ -89,6 +94,31 @@ export default function App() {
     }
   }, [userInput, selectedFeedback, narrative]);
 
+  const handleCoverLetterGeneration = useCallback(async () => {
+    if (!draft || !userInput || !narrative) return;
+    setIsLoading(true);
+    setLoadingMessage('Crafting your cover letter...');
+    setError(null);
+    try {
+      const result = await generateCoverLetter(draft, userInput, narrative);
+      setCoverLetter(result);
+      setStep(AppStep.COVER_LETTER);
+    } catch (e) {
+      setError('An error occurred while generating the cover letter. Please try again.');
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [draft, userInput, narrative]);
+
+  const unlockedSteps = useMemo(() => ({
+    [AppStep.INPUT]: true,
+    [AppStep.NARRATIVE]: !!narrative,
+    [AppStep.FEEDBACK]: !!feedback,
+    [AppStep.DRAFT]: !!draft,
+    [AppStep.COVER_LETTER]: !!coverLetter,
+  }), [narrative, feedback, draft, coverLetter]);
+
   const renderContent = () => {
     if (isLoading) {
       return <Loader message={loadingMessage} />;
@@ -108,41 +138,56 @@ export default function App() {
         </div>
       );
     }
+    
+    // Using a key forces React to re-mount the component on step change, ensuring the animation runs
+    const key = step;
 
     switch (step) {
       case AppStep.INPUT:
-        return <InputForm onSubmit={handleNarrativeGeneration} />;
+        return <InputForm key={key} onSubmit={handleNarrativeGeneration} />;
       case AppStep.NARRATIVE:
         return narrative && userInput && (
           <NarrativeDisplay
+            key={key}
             narrative={narrative}
             onNext={userInput.currentResume ? handleFeedbackGeneration : undefined}
-            onReset={handleReset}
           />
         );
       case AppStep.FEEDBACK:
         return feedback && (
           <FeedbackSelector
+            key={key}
             feedback={feedback}
             selectedFeedback={selectedFeedback}
             setSelectedFeedback={setSelectedFeedback}
             onNext={handleResumeDrafting}
-            onReset={handleReset}
           />
         );
       case AppStep.DRAFT:
-        return <DraftedResume resume={draft} onReset={handleReset} />;
+        return <DraftedResume key={key} resume={draft} onGenerateCoverLetter={handleCoverLetterGeneration} />;
+      case AppStep.COVER_LETTER:
+        return <CoverLetterDisplay key={key} coverLetter={coverLetter} />;
       default:
-        return <InputForm onSubmit={handleNarrativeGeneration} />;
+        return <InputForm key={key} onSubmit={handleNarrativeGeneration} />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-sans">
-      <Header />
-      <main className="container mx-auto px-4 py-8">
-        {renderContent()}
-      </main>
+    <div className="flex h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-sans">
+      <Sidebar 
+        activeStep={step}
+        setStep={setStep}
+        unlockedSteps={unlockedSteps}
+        onReset={handleReset}
+      />
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header />
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">
+          <div className="max-w-5xl mx-auto">
+            {renderContent()}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

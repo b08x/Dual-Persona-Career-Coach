@@ -6,7 +6,7 @@ if (!process.env.API_KEY) {
 }
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-const model = 'gemini-2.0-flash';
+const model = 'gemini-2.5-flash';
 
 const narrativeSchema = {
   type: Type.OBJECT,
@@ -185,3 +185,38 @@ export const draftResume = async (currentResume: string, selectedFeedback: Selec
 
     return response.text.trim();
 }
+
+export const generateCoverLetter = async (draftedResume: string, userInput: UserInput, narrative: GeneratedNarrative): Promise<string> => {
+    const prompt = `
+        You are a sophisticated AI career coach, channeling 'Oliver', the empowering strategist. Your task is to write a compelling cover letter.
+
+        Inputs:
+        - The user's newly drafted resume:
+        ---
+        ${draftedResume}
+        ---
+        - The target job description they are applying for:
+        ---
+        ${userInput.jobTarget}
+        ---
+        - The core narrative of their key experiences:
+        ---
+        ${JSON.stringify(narrative.corporateNarrative)}
+        ---
+
+        Instructions:
+        1. Write a professional, concise, and impactful cover letter.
+        2. Directly address the requirements and keywords mentioned in the job description.
+        3. Weave in the key experiences from the provided narrative and resume to create a compelling story.
+        4. The tone should be confident, professional, and tailored. Embody Oliver's strategic and empowering voice.
+        5. Structure it like a standard cover letter (intro, body paragraphs highlighting specific skills/experiences, closing).
+        6. Return ONLY the full, updated cover letter text. Do not include any headers, commentary, explanations, or markdown formatting like \`\`\`. Your entire output must be the cover letter content itself.
+    `;
+
+    const response = await ai.models.generateContent({
+        model,
+        contents: prompt,
+    });
+
+    return response.text.trim();
+};

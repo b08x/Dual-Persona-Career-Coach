@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { GeneratedNarrative } from '../types';
 import PersonaCard from './PersonaCard';
@@ -6,10 +5,9 @@ import PersonaCard from './PersonaCard';
 interface NarrativeDisplayProps {
   narrative: GeneratedNarrative;
   onNext?: () => void;
-  onReset: () => void;
 }
 
-const NarrativeDisplay: React.FC<NarrativeDisplayProps> = ({ narrative, onNext, onReset }) => {
+const NarrativeDisplay: React.FC<NarrativeDisplayProps> = ({ narrative, onNext }) => {
   const { corporateNarrative, strategicAnalysis } = narrative;
 
   return (
@@ -54,18 +52,12 @@ const NarrativeDisplay: React.FC<NarrativeDisplayProps> = ({ narrative, onNext, 
 
       {/* Action Buttons */}
       <div className="flex justify-center items-center gap-4 pt-4">
-         <button 
-          onClick={onReset}
-          className="px-6 py-2 text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 font-semibold rounded-lg hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors"
-        >
-          Start Over
-        </button>
         {onNext && (
           <button 
             onClick={onNext}
             className="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
           >
-            Get Resume Feedback
+            Analyze Resume & Get Feedback &rarr;
           </button>
         )}
       </div>
